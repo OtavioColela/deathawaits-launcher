@@ -5,8 +5,8 @@
   "javaDownloadUrl": "https://api.adoptium.net/v3/binary/latest/{v}/ga/windows/x64/jre/hotspot/normal/eclipse",
   "manifestUrl": "https://github.com/OtavioColela/deathawaits-launcher/releases/download/modpack/manifest.json",
   "server": {
-    "host": "node.skycenterhosting.com.br",
-    "port": 25567
+    "host": "br-05.hostzera.com.br",
+    "port": 25796
   },
   "ram": {
     "min": "1G",
