@@ -313,6 +313,46 @@ function ramInfo() {
   return { totalMb, freeMb: Math.floor(os.freemem() / 1048576), minMb: 1536, goodMb: 2048, recMb, maxMb };
 }
 // RAM salva acima do limite novo (ex.: 7 GB de versoes antigas) volta para a recomendada
+// Primeira vez que o jogo abre: OptiFine leve (PC fraco carrega chunks, zumbis e loot mais rapido).
+// So cria se o arquivo nao existir, entao nao mexe em quem ja configurou. Particulas ficam todas ligadas
+// (os zumbis especiais sao reconhecidos pelas particulas).
+const OPTIFINE_LEVE = [
+  'ofRenderDistanceFine:128', 'ofFogType:1', 'ofFogStart:0.8',
+  'ofChunkUpdates:2', 'ofChunkUpdatesDynamic:false', 'ofChunkLoading:0', 'ofLazyChunkLoading:true',
+  'ofLoadFar:false', 'ofPreloadedChunks:0', 'ofSmoothWorld:true', 'ofSmoothFps:false', 'ofOcclusionFancy:false',
+  'ofMipmapLevel:0', 'ofMipmapType:0', 'ofAaLevel:0', 'ofAfLevel:1', 'ofFastMath:true',
+  'ofClouds:3', 'ofTrees:1', 'ofGrass:1', 'ofDroppedItems:1', 'ofRain:1', 'ofBetterGrass:3', 'ofBetterSnow:false',
+  'ofConnectedTextures:3', 'ofNaturalTextures:false', 'ofCustomSky:false', 'ofCustomColors:false',
+  'ofSwampColors:false', 'ofSmoothBiomes:false', 'ofRandomMobs:false',
+  'ofVoidParticles:true', 'ofWaterParticles:true', 'ofPortalParticles:true', 'ofPotionParticles:true',
+  'ofDrippingWaterLava:true', 'ofRainSplash:true', 'ofAnimatedSmoke:true', 'ofAnimatedFlame:true',
+  'ofAnimatedExplosion:true', 'ofAnimatedFire:true'
+].join('\n') + '\n';
+function aplicarOptifineLeve() {
+  const f = path.join(gameDir, 'optionsof.txt');
+  fs.mkdirSync(gameDir, { recursive: true });
+  if (fs.existsSync(f)) fs.copyFileSync(f, path.join(gameDir, 'optionsof-antes-do-modo-leve.txt'));
+  fs.writeFileSync(f, OPTIFINE_LEVE);
+  const o = path.join(gameDir, 'options.txt');
+  if (fs.existsSync(o)) {
+    let t = fs.readFileSync(o, 'utf8');
+    const por = { particles: '0', viewDistance: '1', fancyGraphics: 'false', clouds: 'false' };
+    for (const [k, v] of Object.entries(por)) t = new RegExp('^' + k + ':', 'm').test(t) ? t.replace(new RegExp('^' + k + ':.*$', 'm'), k + ':' + v) : t + k + ':' + v + '\n';
+    fs.writeFileSync(o, t);
+  }
+}
+function optifineLevePrimeiraVez() {
+  try {
+    const f = path.join(gameDir, 'optionsof.txt');
+    if (fs.existsSync(f)) return;
+    fs.mkdirSync(gameDir, { recursive: true });
+    fs.writeFileSync(f, OPTIFINE_LEVE);
+    // particulas do jogo em "Todas" (opcao do Minecraft, nao do OptiFine)
+    const o = path.join(gameDir, 'options.txt');
+    if (!fs.existsSync(o)) fs.writeFileSync(o, 'particles:0\nviewDistance:1\nfancyGraphics:false\nclouds:false\n');
+  } catch (e) { }
+}
+
 const ramMbFor = () => { const info = ramInfo(); const s = loadSettings().ramMb; return s && s >= 1024 && s <= info.maxMb ? s : info.recMb; };
 function mcVersion() { return (manifest && manifest.mcVersion) || config.mcVersion; }
 function diagnose() {
@@ -419,6 +459,7 @@ ipcMain.handle('ms-logout', () => { const s = loadSettings(); delete s.ms; saveS
 ipcMain.handle('save-settings', (_, patch) => { const s = { ...loadSettings(), ...patch }; for (const k of Object.keys(s)) if (s[k] === null) delete s[k]; saveSettings(s); return true; });
 ipcMain.handle('reset-settings', () => { const s = loadSettings(); saveSettings({ nick: s.nick, ms: s.ms, packVersion: s.packVersion, setupDone: true }); return true; });
 ipcMain.handle('diag', () => diagnose());
+ipcMain.handle('modo-leve', () => { if (playing) return { ok: false, error: 'Feche o jogo antes' }; try { aplicarOptifineLeve(); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('sys', () => ({ ...ramInfo(), gameDir, logFile, javaMajor: javaMajorFor(mcVersion()), mc: mcVersion() }));
 ipcMain.handle('java-list', (_, refresh) => javaList(!!refresh));
 ipcMain.handle('open-folder', (_, what) => shell.openPath(what === 'logs' ? path.dirname(logFile) : gameDir));
@@ -582,6 +623,7 @@ ipcMain.handle('play', async (_, { mode, nick }) => {
     else if (st.width && st.height) opts.window = { width: String(st.width), height: String(st.height) };
     if (st.jvmArgs && st.jvmArgs.trim()) opts.customArgs = st.jvmArgs.trim().split(/\s+/);
 
+    optifineLevePrimeiraVez();
     status('Iniciando o jogo...', 100);
     const proc = await launcher.launch(opts);
     if (!proc) throw new Error('Não foi possível iniciar o Minecraft');

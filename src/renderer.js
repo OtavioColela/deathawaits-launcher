@@ -337,6 +337,13 @@ function bindSettings() {
     $('intPack').className = r.ok ? '' : 'warnline bad';
     $('vPack').disabled = $('repair').disabled = false;
   };
+  $('modoLeve').onclick = async () => {
+    $('modoLeve').disabled = true;
+    const r = await api.modoLeve();
+    $('leveInfo').textContent = r.ok ? '✓ Modo leve aplicado. Vale na próxima vez que abrir o jogo (sua config antiga ficou salva em optionsof-antes-do-modo-leve.txt).' : '⚠ ' + r.error;
+    $('leveInfo').className = r.ok ? '' : 'warnline bad';
+    $('modoLeve').disabled = false;
+  };
   $('repair').onclick = async () => {
     $('vPack').disabled = $('repair').disabled = true; $('intPack').className = '';
     onStatus = (t) => { $('intPack').textContent = t; };
